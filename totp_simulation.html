@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulasi TOTP Authentication dengan 2FA Option</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            padding: 40px;
+            max-width: 700px;
+            width: 100%;
+            text-align: center;
+        }
+
+        .step {
+            display: none;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        .step.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        h2 {
+            color: #555;
+            margin-bottom: 20px;
+            font-size: 1.8em;
+        }
+
+        .status {
+            padding: 15px 25px;
+            border-radius: 10px;
+            margin: 20px 0;
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+
+        .status.info {
+            background: #e3f2fd;
+            color: #1976d2;
+            border: 2px solid #2196f3;
+        }
+
+        .status.success {
+            background: #e8f5e8;
+            color: #2e7d32;
+            border: 2px solid #4caf50;
+        }
+
+        .status.error {
+            background: #ffebee;
+            color: #c62828;
+            border: 2px solid #f44336;
+        }
+
+        .status.warning {
+            background: #fff8e1;
+            color: #f57c00;
+            border: 2px solid #ff9800;
+        }
+
+        button {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 25px;
+            font-size: 1.1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+
+        button.secondary {
+            background: linear-gradient(45deg, #ff6b6b, #ee5a52);
+        }
+
+        button.success {
+            background: linear-gradient(45deg, #51cf66, #40c057);
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        input {
+            padding: 15px 20px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            font-size: 1.1em;
+            margin: 10px;
+            width: 200px;
+            text-align: center;
+            transition: border-color 0.3s ease;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .qr-code {
+            width: 200px;
+            height: 200px;
+            background: #f5f5f5;
+            border: 2px dashed #ccc;
+            margin: 20px auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2em;
+            color: #666;
+            border-radius: 10px;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e0e0e0;
+            border-radius: 4px;
+            margin: 20px 0;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            width: 0%;
+            transition: width 0.5s ease;
+        }
+
+        .step-indicator {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+
+        .step-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #ddd;
+            margin: 0 5px;
+            transition: background 0.3s ease;
+        }
+
+        .step-dot.active {
+            background: #667eea;
+        }
+
+        .user-info {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+
+        .totp-display {
+            background: #000;
+            color: #0f0;
+            font-family: 'Courier New', monospace;
+            font-size: 2em;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            letter-spacing: 5px;
+        }
+
+        .countdown {
+            font-size: 1.2em;
+            color: #666;
+            margin-top: 10px;
+        }
+
+        .feature-box {
+            background: #f0f8ff;
+            border: 2px solid #4169e1;
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+
+        .feature-box h3 {
+            color: #4169e1;
+            margin-bottom: 15px;
+            font-size: 1.4em;
+        }
+
+        .toggle-switch {
+            display: inline-flex;
+            align-items: center;
+            margin: 10px;
+        }
+
+        .switch {
+            position: relative;
+            width: 60px;
+            height: 34px;
+            margin: 0 10px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 34px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 26px;
+            width: 26px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider {
+            background-color: #667eea;
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(26px);
+        }
+
+        .flow-path {
+            background: #e8f4fd;
+            border-left: 4px solid #2196f3;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 0 10px 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔐 Enhanced TOTP Authentication</h1>
+        
+        <div class="step-indicator">
+            <div class="step-dot active"></div>
+            <div class="step-dot"></div>
+            <div class="step-dot"></div>
+            <div class="step-dot"></div>
+            <div class="step-dot"></div>
+            <div class="step-dot"></div>
+            <div class="step-dot"></div>
+            <div class="step-dot"></div>
+        </div>
+
+        <div class="progress-bar">
+            <div class="progress-fill" id="progressFill"></div>
+        </div>
+
+        <!-- Step 1: Start -->
+        <div class="step active" id="step1">
+            <h2>🚀 Mulai Proses Autentikasi</h2>
+            <div class="status info">
+                Sistem siap memulai proses login dengan opsi 2FA (Two-Factor Authentication)
+            </div>
+            <button onclick="nextStep()">Mulai Login</button>
+        </div>
+
+        <!-- Step 2: Login & User Checking -->
+        <div class="step" id="step2">
+            <h2>👤 Login & Pengecekan User</h2>
+            <div class="user-info">
+                <p><strong>Username:</strong> user@example.com</p>
+                <p><strong>Password:</strong> ••••••••</p>
+                <p><strong>Status:</strong> Melakukan pengecekan akun...</p>
+            </div>
+            <div class="status info">
+                Memverifikasi kredensial user dan mengecek apakah akun sudah terdaftar...
+            </div>
+            <button onclick="checkUser(true)">User Sudah Ada</button>
+            <button onclick="checkUser(false)">User Baru</button>
+        </div>
+
+        <!-- Step 3a: Existing User - Check 2FA -->
+        <div class="step" id="step3a">
+            <h2>🔒 Pengecekan Status 2FA</h2>
+            <div class="status info">
+                User sudah terdaftar. Mengecek apakah 2FA sudah diaktifkan...
+            </div>
+            <div class="user-info">
+                <p><strong>User:</strong> user@example.com</p>
+                <p><strong>Status 2FA:</strong> <span id="tfaStatus">Checking...</span></p>
+            </div>
+            <button onclick="check2FA(true)">2FA Sudah Aktif</button>
+            <button onclick="check2FA(false)">2FA Belum Aktif</button>
+        </div>
+
+        <!-- Step 3b: New User - Generate QR -->
+        <div class="step" id="step3b">
+            <h2>📱 Setup Akun Baru</h2>
+            <div class="status warning">
+                User baru terdeteksi. Melakukan setup akun dan generate QR Code...
+            </div>
+            <div class="qr-code">
+                📱 QR CODE<br>
+                otpauth://totp/MyApp:user@example.com
+            </div>
+            <p>QR Code telah digenerate untuk setup Google Authenticator</p>
+            <button onclick="showStep('4b')">Lanjutkan ke Binding</button>
+        </div>
+
+        <!-- Step 4a: 2FA Not Enabled - Enable Option -->
+        <div class="step" id="step4a">
+            <h2>⚙️ Pengaturan 2FA</h2>
+            <div class="feature-box">
+                <h3>🛡️ Two-Factor Authentication</h3>
+                <p>Tingkatkan keamanan akun Anda dengan mengaktifkan 2FA</p>
+                <div class="toggle-switch">
+                    <span>2FA:</span>
+                    <label class="switch">
+                        <input type="checkbox" id="tfaToggle" onchange="toggle2FA()">
+                        <span class="slider"></span>
+                    </label>
+                    <span id="tfaLabel">Nonaktif</span>
+                </div>
+            </div>
+            <div id="tfaChoice" style="display: none;">
+                <div class="status warning">
+                    2FA diaktifkan! Anda perlu mengatur Google Authenticator.
+                </div>
+                <button onclick="showStep('5a')">Setup Google Authenticator</button>
+            </div>
+            <button onclick="skipToSuccess()" id="skipBtn">Login Tanpa 2FA</button>
+        </div>
+
+        <!-- Step 4b: 2FA Enabled - Check Binding -->
+        <div class="step" id="step4b">
+            <h2>🔍 Pengecekan User & Binding</h2>
+            <div class="status info">
+                2FA aktif. Mengecek status binding dengan Google Authenticator...
+            </div>
+            <div class="flow-path">
+                <strong>Jalur Proses:</strong> Check User & Binding → Validasi Status Binding
+            </div>
+            <div class="user-info">
+                <p><strong>Status Binding:</strong> <span id="bindingStatus">Checking...</span></p>
+                <p><strong>Last Sync:</strong> <span id="lastSync">2 menit yang lalu</span></p>
+            </div>
+            <button onclick="checkBinding(true)">Binding Berhasil</button>
+            <button onclick="checkBinding(false)">Binding Gagal</button>
+        </div>
+
+        <!-- Step 5a: Request GA Binding -->
+        <div class="step" id="step5a">
+            <h2>📲 Request Google Authenticator Binding</h2>
+            <div class="status info">
+                Memulai proses binding dengan Google Authenticator...
+            </div>
+            <div class="flow-path">
+                <strong>Jalur Proses:</strong> Request GA Binding → Scan QR → Binding
+            </div>
+            <button onclick="showStep('5b')">Generate QR Code</button>
+        </div>
+
+        <!-- Step 5b: Scan QR -->
+        <div class="step" id="step5b">
+            <h2>📱 Scan QR Code</h2>
+            <div class="status warning">
+                Silakan scan QR code menggunakan aplikasi Google Authenticator
+            </div>
+            <div class="qr-code">
+                📱 QR CODE<br>
+                Scan dengan GA App
+            </div>
+            <div class="user-info">
+                <p><strong>Secret Key:</strong> JBSWY3DPEHPK3PXP</p>
+                <p><strong>Issuer:</strong> MyApp</p>
+                <p><strong>Account:</strong> user@example.com</p>
+            </div>
+            <button onclick="showStep('5c')">QR Code Sudah Di-scan</button>
+        </div>
+
+        <!-- Step 5c: Binding Process -->
+        <div class="step" id="step5c">
+            <h2>🔗 Proses Binding</h2>
+            <div class="status info">
+                Melakukan binding antara akun dengan Google Authenticator...
+            </div>
+            <div class="user-info">
+                <p><strong>Status:</strong> <span id="bindingProcess">Memproses binding...</span></p>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="bindingProgress" style="width: 0%;"></div>
+                </div>
+            </div>
+            <button onclick="simulateBinding()" id="bindingBtn">Mulai Binding</button>
+        </div>
+
+        <!-- Step 6: Binding Check Result -->
+        <div class="step" id="step6">
+            <h2>✅ Hasil Pengecekan Binding</h2>
+            <div class="status" id="bindingResult">
+                Binding berhasil! Lanjut ke input TOTP.
+            </div>
+            <div class="flow-path">
+                <strong>Status:</strong> <span id="bindingStatusResult">Binding established successfully</span>
+            </div>
+            <button onclick="nextStep()">Lanjutkan ke Input TOTP</button>
+        </div>
+
+        <!-- Step 7: Input TOTP -->
+        <div class="step" id="step7">
+            <h2>🔢 Input TOTP</h2>
+            <div class="status info">
+                Masukkan kode 6 digit dari aplikasi Google Authenticator Anda
+            </div>
+            <div class="flow-path">
+                <strong>Jalur Proses:</strong> Input TOTP → Send TOTP → Validate TOTP & GA
+            </div>
+            <div class="totp-display" id="currentTOTP">123456</div>
+            <div class="countdown" id="countdown">Kode valid selama: 30 detik</div>
+            <input type="text" id="totpInput" placeholder="Masukkan TOTP" maxlength="6">
+            <br>
+            <button onclick="sendTOTP()">Send TOTP</button>
+        </div>
+
+        <!-- Step 8: Validation Result -->
+        <div class="step" id="step8">
+            <h2 id="resultTitle">🎉 Login Berhasil!</h2>
+            <div class="status" id="validationResult">
+                TOTP valid! Proses autentikasi berhasil.
+            </div>
+            <div class="flow-path">
+                <strong>Hasil Validasi:</strong> <span id="validationDetail">TOTP dan GA berhasil divalidasi</span>
+            </div>
+            <div class="user-info">
+                <p><strong>Login Time:</strong> <span id="loginTime"></span></p>
+                <p><strong>Session ID:</strong> sess_<span id="sessionId"></span></p>
+                <p><strong>2FA Status:</strong> <span id="final2FAStatus">Aktif</span></p>
+            </div>
+            <button onclick="restart()">Ulangi Simulasi</button>
+        </div>
+    </div>
+
+    <script>
+        let currentStep = 1;
+        let isNewUser = false;
+        let is2FAEnabled = false;
+        let totpTimer;
+        let timeLeft = 30;
+
+        function updateProgress() {
+            const maxSteps = 8;
+            const progress = (currentStep / maxSteps) * 100;
+            document.getElementById('progressFill').style.width = progress + '%';
+            
+            // Update step indicators
+            document.querySelectorAll('.step-dot').forEach((dot, index) => {
+                if (index < currentStep) {
+                    dot.classList.add('active');
+                } else {
+                    dot.classList.remove('active');
+                }
+            });
+        }
+
+        function showStep(stepNum) {
+            document.querySelectorAll('.step').forEach(step => {
+                step.classList.remove('active');
+            });
+            
+            if (typeof stepNum === 'string') {
+                document.getElementById('step' + stepNum).classList.add('active');
+                currentStep = parseInt(stepNum.replace(/[a-z]/g, ''));
+            } else {
+                document.getElementById('step' + stepNum).classList.add('active');
+                currentStep = stepNum;
+            }
+            updateProgress();
+        }
+
+        function nextStep() {
+            if (currentStep < 8) {
+                showStep(currentStep + 1);
+            }
+        }
+
+        function checkUser(exists) {
+            isNewUser = !exists;
+            if (exists) {
+                showStep('3a'); // Existing user - check 2FA
+            } else {
+                showStep('3b'); // New user - generate QR
+            }
+        }
+
+        function check2FA(enabled) {
+            is2FAEnabled = enabled;
+            const statusEl = document.getElementById('tfaStatus');
+            
+            if (enabled) {
+                statusEl.textContent = 'Aktif';
+                statusEl.style.color = '#4caf50';
+                showStep('4b'); // Go to check binding
+            } else {
+                statusEl.textContent = 'Nonaktif';
+                statusEl.style.color = '#f44336';
+                showStep('4a'); // Go to enable 2FA option
+            }
+        }
+
+        function toggle2FA() {
+            const toggle = document.getElementById('tfaToggle');
+            const label = document.getElementById('tfaLabel');
+            const choice = document.getElementById('tfaChoice');
+            const skipBtn = document.getElementById('skipBtn');
+            
+            if (toggle.checked) {
+                label.textContent = 'Aktif';
+                label.style.color = '#4caf50';
+                choice.style.display = 'block';
+                skipBtn.style.display = 'none';
+                is2FAEnabled = true;
+            } else {
+                label.textContent = 'Nonaktif';
+                label.style.color = '#f44336';
+                choice.style.display = 'none';
+                skipBtn.style.display = 'inline-block';
+                is2FAEnabled = false;
+            }
+        }
+
+        function skipToSuccess() {
+            document.getElementById('resultTitle').textContent = '✅ Login Berhasil (Tanpa 2FA)';
+            document.getElementById('validationResult').textContent = 'Login berhasil tanpa 2FA. Pertimbangkan untuk mengaktifkan 2FA untuk keamanan yang lebih baik.';
+            document.getElementById('validationResult').className = 'status warning';
+            document.getElementById('validationDetail').textContent = 'Login dengan username/password saja';
+            document.getElementById('final2FAStatus').textContent = 'Nonaktif';
+            
+            // Set login time and session
+            document.getElementById('loginTime').textContent = new Date().toLocaleString();
+            document.getElementById('sessionId').textContent = Math.random().toString(36).substr(2, 9);
+            
+            showStep(8);
+        }
+
+        function checkBinding(success) {
+            const statusEl = document.getElementById('bindingStatus');
+            const resultEl = document.getElementById('bindingResult');
+            const statusResultEl = document.getElementById('bindingStatusResult');
+            
+            if (success) {
+                statusEl.textContent = 'Aktif';
+                statusEl.style.color = '#4caf50';
+                resultEl.textContent = 'Binding berhasil! Lanjut ke input TOTP.';
+                resultEl.className = 'status success';
+                statusResultEl.textContent = 'Binding established successfully';
+                showStep(6);
+            } else {
+                statusEl.textContent = 'Gagal';
+                statusEl.style.color = '#f44336';
+                resultEl.textContent = 'Binding gagal! Perlu mengatur ulang Google Authenticator.';
+                resultEl.className = 'status error';
+                statusResultEl.textContent = 'Binding failed - redirecting to setup';
+                setTimeout(() => showStep('5a'), 2000);
+            }
+        }
+
+        function simulateBinding() {
+            const btn = document.getElementById('bindingBtn');
+            const progressBar = document.getElementById('bindingProgress');
+            const statusEl = document.getElementById('bindingProcess');
+            
+            btn.disabled = true;
+            let progress = 0;
+            
+            const interval = setInterval(() => {
+                progress += 10;
+                progressBar.style.width = progress + '%';
+                
+                if (progress === 30) {
+                    statusEl.textContent = 'Mengverifikasi secret key...';
+                } else if (progress === 60) {
+                    statusEl.textContent = 'Sinkronisasi dengan server...';
+                } else if (progress === 90) {
+                    statusEl.textContent = 'Menyelesaikan binding...';
+                } else if (progress >= 100) {
+                    statusEl.textContent = 'Binding berhasil!';
+                    clearInterval(interval);
+                    setTimeout(() => {
+                        document.getElementById('bindingResult').textContent = 'Binding berhasil! Lanjut ke input TOTP.';
+                        document.getElementById('bindingResult').className = 'status success';
+                        document.getElementById('bindingStatusResult').textContent = 'Binding established successfully';
+                        showStep(6);
+                    }, 1000);
+                }
+            }, 200);
+        }
+
+        function startTOTPTimer() {
+            timeLeft = 30;
+            const countdownEl = document.getElementById('countdown');
+            const totpEl = document.getElementById('currentTOTP');
+            
+            totpTimer = setInterval(() => {
+                timeLeft--;
+                countdownEl.textContent = `Kode valid selama: ${timeLeft} detik`;
+                
+                if (timeLeft <= 0) {
+                    // Generate new TOTP
+                    const newTOTP = Math.floor(100000 + Math.random() * 900000);
+                    totpEl.textContent = newTOTP;
+                    timeLeft = 30;
+                }
+                
+                if (timeLeft <= 5) {
+                    countdownEl.style.color = '#f44336';
+                } else {
+                    countdownEl.style.color = '#666';
+                }
+            }, 1000);
+        }
+
+        function sendTOTP() {
+            const inputTOTP = document.getElementById('totpInput').value;
+            if (inputTOTP.length !== 6) {
+                alert('Masukkan 6 digit TOTP yang valid!');
+                return;
+            }
+            // Simulate sending TOTP and move to validation
+            validateTOTP();
+        }
+
+        function validateTOTP() {
+            const inputTOTP = document.getElementById('totpInput').value;
+            const currentTOTP = document.getElementById('currentTOTP').textContent;
+            const resultEl = document.getElementById('validationResult');
+            const titleEl = document.getElementById('resultTitle');
+            const detailEl = document.getElementById('validationDetail');
+            
+            clearInterval(totpTimer);
+            
+            // Set login time and session
+            document.getElementById('loginTime').textContent = new Date().toLocaleString();
+            document.getElementById('sessionId').textContent = Math.random().toString(36).substr(2, 9);
+            
+            if (inputTOTP === currentTOTP) {
+                titleEl.textContent = '🎉 Login Berhasil!';
+                resultEl.textContent = 'TOTP valid! Proses autentikasi berhasil.';
+                resultEl.className = 'status success';
+                detailEl.textContent = 'TOTP dan GA berhasil divalidasi';
+                document.getElementById('final2FAStatus').textContent = 'Aktif';
+            } else {
+                titleEl.textContent = '❌ Validasi Gagal!';
+                resultEl.textContent = 'TOTP tidak valid! Silakan coba lagi.';
+                resultEl.className = 'status error';
+                detailEl.textContent = 'TOTP tidak cocok dengan yang diharapkan';
+                document.getElementById('final2FAStatus').textContent = 'Error';
+            }
+            
+            showStep(8);
+        }
+
+        function restart() {
+            currentStep = 1;
+            isNewUser = false;
+            is2FAEnabled = false;
+            clearInterval(totpTimer);
+            document.getElementById('totpInput').value = '';
+            document.getElementById('currentTOTP').textContent = '123456';
+            document.getElementById('tfaToggle').checked = false;
+            document.getElementById('tfaLabel').textContent = 'Nonaktif';
+            document.getElementById('tfaChoice').style.display = 'none';
+            document.getElementById('skipBtn').style.display = 'inline-block';
+            showStep(1);
+        }
+
+        // Auto-start TOTP timer when reaching step 7
+        const observer = new MutationObserver((mutations) => {
+            mutations.forEach((mutation) => {
+                if (mutation.target.id === 'step7' && mutation.target.classList.contains('active')) {
+                    startTOTPTimer();
+                }
+            });
+        });
+
+        document.querySelectorAll('.step').forEach(step => {
+            observer.observe(step, { attributes: true, attributeFilter: ['class'] });
+        });
+
+        // Initialize
+        updateProgress();
+    </script>
+</body>
+</html>
